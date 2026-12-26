@@ -1,0 +1,11 @@
+{
+  "domain": "bvk_water_meter",
+  "name": "BVK Water Meter",
+  "version": "3.0.3",
+  "documentation": "https://github.com/local/bvk_water_meter",
+  "issue_tracker": "https://github.com/local/bvk_water_meter/issues",
+  "codeowners": [],
+  "dependencies": ["recorder"],
+  "requirements": [],
+  "iot_class": "cloud_polling"
+}
