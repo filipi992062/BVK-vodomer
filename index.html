@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BVK Vodoměr – návod na instalaci</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#1f1e1b;--quiet:#66645d;--edge:#9b988f;--line:#e4e2da;--tint:#f6f5f1;--acc:#2a6fbb}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1b19;--ink:#efede6;--quiet:#aaa79d;--edge:#7d7a72;--line:#3a3833;--tint:#272522;--acc:#6aa9ec}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:800px;margin:0 auto;padding:48px 20px 80px}h1{font-size:2rem;line-height:1.2;margin:0 0 8px}h1+p{color:var(--quiet);margin-top:0}
+h2{font-size:1.4rem;line-height:1.3;margin:2.2em 0 .6em}h3{font-size:1.1rem;margin:1.8em 0 .5em}a{color:var(--acc)}li{margin:.3em 0}
+code{font:.875em ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--tint);padding:.12em .35em;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--tint);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;line-height:1.5}pre code{background:none;padding:0;overflow-wrap:normal}
+.t{overflow-x:auto;margin:1em 0}table{border-collapse:collapse;width:100%;font-size:.94em}th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top;min-width:90px}th{background:var(--tint)}
+figure{margin:1.5em 0;overflow-x:auto}figure svg{display:block;width:100%;min-width:600px;height:auto}figcaption{color:var(--quiet);font-size:.875rem;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1 id="bvk-vodoměr-návod-na-instalaci">BVK Vodoměr – návod na instalaci</h1>
+<p>26. 12. 2026 · Pavel Filipi</p>
+<h2 id="přehled">Přehled</h2>
+<p>Integrace <code>bvk_water_meter</code> každých 6 hodin přečte stav vodoměru z portálu Brněnských vodáren a kanalizací (zis.bvk.cz → eMIS) a uloží ho do Home Assistanta jako senzory a jako denní statistiku pro Energy dashboard.</p>
+<p>Portál potřebuje JavaScript a přihlášení, proto ho Home Assistant neotevírá sám. Stránky prochází bezhlavý prohlížeč Chromium v add-onu <strong>Browserless</strong>; integrace mu jen pošle skript <code>scraper.js</code> a přihlašovací údaje a zpět dostane data.</p>
+<p>Ověřeno 25.12.2026: Home Assistant OS 18.5, Core 2026.12.2, Browserless 2.66.1, integrace 3.0.3.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" role="img" aria-label="Home Assistant čte portál BVK přes prohlížeč v add-onu Browserless" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--edge)"/></marker></defs>
+<text x="24" y="30" font-size="15" font-weight="600" text-anchor="start" fill="var(--ink)">Home Assistant čte portál BVK přes prohlížeč v add-onu Browserless</text>
+<rect x="24" y="56" width="280" height="72" rx="8" fill="none" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="40" y="80" font-size="13" font-weight="600" text-anchor="start" fill="var(--ink)">Home Assistant</text>
+<text x="40" y="100" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--quiet)">integrace bvk_water_meter, každých 6 h</text>
+<text x="40" y="116" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--quiet)">senzory + denní statistika pro Energy</text>
+<rect x="456" y="56" width="280" height="72" rx="8" fill="var(--acc)" stroke="var(--acc)" stroke-width="2" fill-opacity="0.12"/>
+<text x="472" y="80" font-size="13" font-weight="600" text-anchor="start" fill="var(--ink)">Add-on Browserless Chrome</text>
+<text x="472" y="100" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--ink)">Chromium bez okna, spouští scraper.js</text>
+<text x="472" y="116" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--ink)">interní síť HA, port 3000</text>
+<rect x="24" y="176" width="712" height="120" rx="8" fill="var(--tint)" stroke="var(--edge)" stroke-width="1"/>
+<text x="40" y="198" font-size="13" font-weight="600" text-anchor="start" fill="var(--ink)">Portál BVK (internet)</text>
+<rect x="40" y="208" width="300" height="72" rx="8" fill="var(--bg)" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="56" y="232" font-size="13" font-weight="600" text-anchor="start" fill="var(--ink)">zis.bvk.cz</text>
+<text x="56" y="252" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--quiet)">přihlášení, výběr odběrného místa</text>
+<text x="56" y="268" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--quiet)">odkaz LinkEmis s tokenem do eMIS</text>
+<rect x="420" y="208" width="300" height="72" rx="8" fill="var(--bg)" stroke="var(--edge)" stroke-width="1.25"/>
+<text x="436" y="232" font-size="13" font-weight="600" text-anchor="start" fill="var(--ink)">eMIS (Suez Smart Solutions)</text>
+<text x="436" y="252" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--quiet)">stav vodoměru a čas odečtu</text>
+<text x="436" y="268" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--quiet)">denní a měsíční spotřeba</text>
+<path d="M304 82H456" fill="none" stroke="var(--edge)" stroke-width="1.25" marker-end="url(#a)"/>
+<path d="M456 106H304" fill="none" stroke="var(--edge)" stroke-width="1.25" marker-end="url(#a)"/>
+<path d="M596 128V176" fill="none" stroke="var(--edge)" stroke-width="1.25" marker-end="url(#a)"/>
+<path d="M340 244H420" fill="none" stroke="var(--edge)" stroke-width="1.25" marker-end="url(#a)"/>
+<text x="380" y="74" font-size="11.5" font-weight="400" text-anchor="middle" fill="var(--quiet)">POST /chromium/function</text>
+<text x="380" y="122" font-size="11.5" font-weight="400" text-anchor="middle" fill="var(--quiet)">JSON: stav + denní řady</text>
+<text x="586" y="156" font-size="11.5" font-weight="400" text-anchor="end" fill="var(--quiet)">HTTPS, prochází stránky</text>
+</svg><figcaption>architektura · Home Assistant → Browserless → portál BVK</figcaption></figure>
+<p>Home Assistant pošle add-onu Browserless skript a přihlašovací údaje; prohlížeč projde zis.bvk.cz a eMIS a vrátí stav vodoměru a denní řady jako JSON.</p>
+<h2 id="požadavky-a-podpůrné-programy">Požadavky a podpůrné programy</h2>
+<p>Bez add-onu Browserless integrace nefunguje; ostatní add-ony jen usnadňují instalaci a test.</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Součást</th>
+<th>K čemu slouží</th>
+<th>Nutnost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Home Assistant OS nebo Supervised</td>
+<td>provoz add-onů (Browserless)</td>
+<td>nutné pro postup v tomto návodu</td>
+</tr>
+<tr>
+<td>Recorder (výchozí součást HA)</td>
+<td>ukládání denních statistik pro Energy</td>
+<td>nutné (integrace na něm závisí)</td>
+</tr>
+<tr>
+<td>Účet na <a href="https://zis.bvk.cz/">zis.bvk.cz</a> s odběrným místem s dálkovým odečtem</td>
+<td>zdroj dat; stav vodoměru je v aplikaci eMIS</td>
+<td>nutné</td>
+</tr>
+<tr>
+<td>Add-on <strong>Browserless Chrome</strong> (repozitář alexbelgium, složka <code>browserless_chrome</code>)</td>
+<td>bezhlavý prohlížeč, který portál otevře a přečte</td>
+<td>nutné</td>
+</tr>
+<tr>
+<td>Add-on <strong>Terminal &amp; SSH</strong></td>
+<td>spuštění testu <code>test_bvk.sh</code> (obsahuje <code>curl</code> a <code>jq</code>), příkazy <code>ha</code></td>
+<td>doporučené</td>
+</tr>
+<tr>
+<td>Add-on File editor, Studio Code Server nebo Samba share</td>
+<td>nahrání souborů, úprava <code>configuration.yaml</code> a <code>secrets.yaml</code></td>
+<td>stačí jeden</td>
+</tr>
+</tbody>
+</table></div>
+<p>Home Assistant Container nebo Core add-ony nemá. Browserless jde spustit jako samostatný Docker kontejner <code>ghcr.io/browserless/chromium</code> (port 3000) a jeho adresu zadat do <code>browserless_url</code>; tato varianta s integrací testovaná není.</p>
+<h2 id="krok-1-add-on-browserless-chrome">Krok 1: Add-on Browserless Chrome</h2>
+<p>Add-on musí běžet trvale; integrace ho volá při každém odečtu přes interní síť Home Assistanta.</p>
+<ol>
+<li>V Nastavení otevři obchod s add-ony, v menu ⋮ zvol <strong>Repozitáře</strong> a přidej <code>https://github.com/alexbelgium/hassio-addons</code>.</li>
+<li>Najdi add-on <strong>Browserless Chrome</strong> a nainstaluj ho.</li>
+<li>Zapni <strong>Spustit při startu</strong> a <strong>Watchdog</strong>, pak add-on spusť.</li>
+<li>V záložce Protokol zkontroluj, že se spustil bez chyb (poslouchá na portu 3000).</li>
+<li>V terminálu (add-on Terminal &amp; SSH) zjisti interní adresu:</li>
+</ol>
+<pre><code class="language-bash">ha apps info db21ed7f_browserless_chrome | grep -E &quot;^(version|hostname|ip_address)&quot;
+</code></pre>
+<p>Integrace používá hostname <code>db21ed7f-browserless-chrome</code>, který se nemění. IP adresa (např. <code>172.30.33.6</code>) se po restartu může změnit; potřebuje ji jen testovací skript.</p>
+<p>Po každé aktualizaci add-onu spusť test z kroku 4. Aktualizace z 2.47.0 na 2.66.1 (mezi 17. a 25.12.2026) se časově kryla s výpadkem přihlášení u starších verzí integrace.</p>
+<h2 id="krok-2-nahrání-integrace">Krok 2: Nahrání integrace</h2>
+<p>Složka <code>bvk_water_meter</code> z archivu <code>bvk_water_meter_v3.0.3.zip</code> patří do <code>custom_components</code> v konfigurační složce Home Assistanta.</p>
+<ol>
+<li>Nahraj ZIP do konfigurační složky (Samba share <code>config</code>, File editor nebo Studio Code Server).</li>
+<li>V terminálu ho rozbal; konfigurační složka je v add-onu Terminal &amp; SSH na cestě <code>/homeassistant</code>:</li>
+</ol>
+<pre><code class="language-bash">cd /homeassistant
+mkdir -p custom_components
+unzip -o bvk_water_meter_v3.0.3.zip -d custom_components/
+ls custom_components/bvk_water_meter
+</code></pre>
+<p>Výsledek musí obsahovat 8 souborů:</p>
+<pre><code>custom_components/bvk_water_meter/
+├── __init__.py
+├── const.py
+├── coordinator.py
+├── manifest.json
+├── scraper.js
+├── sensor.py
+├── stats.py
+└── test_bvk.sh
+</code></pre>
+<p>Soubory nesmí ležet o úroveň hlouběji (např. <code>custom_components/bvk_water_meter/bvk_water_meter/</code>); Home Assistant by integraci nenašel.</p>
+<h2 id="krok-3-přihlašovací-údaje-a-konfigurace">Krok 3: Přihlašovací údaje a konfigurace</h2>
+<p>E-mail a heslo k portálu patří do <code>secrets.yaml</code>, nastavení senzoru do <code>configuration.yaml</code>.</p>
+<p><strong>secrets.yaml</strong> – hodnoty v uvozovkách, aby speciální znaky v hesle nerozbily YAML:</p>
+<pre><code class="language-yaml">bvk_username: &quot;tvuj.email@example.cz&quot;
+bvk_password: &quot;tvoje heslo&quot;
+</code></pre>
+<p><strong>configuration.yaml</strong> – blok patří pod <code>sensor:</code> na nejvyšší úrovni. Když už <code>sensor:</code> existuje, přidej jen položku <code>- platform: …</code> do jeho seznamu:</p>
+<pre><code class="language-yaml">sensor:
+  - platform: bvk_water_meter
+    name: &quot;BVK Vodoměr&quot;
+    username: !secret bvk_username
+    password: !secret bvk_password
+    browserless_url: &quot;http://db21ed7f-browserless-chrome:3000&quot;
+    scan_interval: 21600
+</code></pre>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Klíč</th>
+<th>Povinný</th>
+<th>Výchozí hodnota</th>
+<th>Význam</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>username</code></td>
+<td>ano</td>
+<td>–</td>
+<td>e-mail účtu na zis.bvk.cz</td>
+</tr>
+<tr>
+<td><code>password</code></td>
+<td>ano</td>
+<td>–</td>
+<td>heslo k účtu</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td>ne</td>
+<td><code>BVK Vodoměr</code></td>
+<td>základ názvů a ID entit</td>
+</tr>
+<tr>
+<td><code>browserless_url</code></td>
+<td>ne</td>
+<td><code>http://db21ed7f-browserless-chrome:3000</code></td>
+<td>adresa Browserless</td>
+</tr>
+<tr>
+<td><code>browserless_token</code></td>
+<td>ne</td>
+<td>–</td>
+<td>token, pokud ho Browserless vyžaduje</td>
+</tr>
+<tr>
+<td><code>scan_interval</code></td>
+<td>ne</td>
+<td><code>21600</code> s (6 h)</td>
+<td>interval odečtu</td>
+</tr>
+<tr>
+<td><code>energy_backfill_months</code></td>
+<td>ne</td>
+<td><code>48</code></td>
+<td>kolik měsíců historie naimportovat při prvním běhu (1–120)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Blok nesmí být odsazený pod <code>template:</code> ani jinou sekcí; Home Assistant pak hlásí <code>Invalid config for 'template'</code> a senzor nevznikne. Konfiguraci před restartem ověř příkazem <code>ha core check</code> (musí skončit bez chyby).</p>
+<p>Volitelně, pro podrobnější protokol:</p>
+<pre><code class="language-yaml">logger:
+  logs:
+    custom_components.bvk_water_meter: info
+</code></pre>
+<h2 id="krok-4-test-spojení">Krok 4: Test spojení</h2>
+<p>Skript <code>test_bvk.sh</code> pošle do Browserless stejný <code>scraper.js</code>, jaký používá integrace, takže spojení i přihlášení ověříš bez restartu Home Assistanta.</p>
+<pre><code class="language-bash">bash /homeassistant/custom_components/bvk_water_meter/test_bvk.sh
+</code></pre>
+<ul>
+<li>Skript se zeptá na e-mail a heslo (heslo se při psaní nezobrazuje); běh trvá 20–60 s.</li>
+<li>Spouštěj ho vždy přes <code>bash</code>: soubory rozbalené ze ZIPu nemají právo spuštění a přímé spuštění skončí chybou <code>Permission denied</code>.</li>
+<li>Výchozí adresa Browserless ve skriptu je <code>http://172.30.33.6:3000</code>. Má-li add-on jinou IP (krok 1), zadej ji: <code>BROWSERLESS_URL=http://&lt;ip_address&gt;:3000 bash …</code></li>
+<li>Token: <code>BROWSERLESS_TOKEN=&lt;token&gt; bash …</code>; delší historie: <code>MONTHS=24 bash …</code></li>
+</ul>
+<p>Úspěšný test vrátí <code>"ok": true</code>, stav vodoměru v <code>value</code> (m³), čas odečtu v <code>reading_time</code> a počty denních a měsíčních záznamů. V logu jsou důležité tyto řádky:</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Řádek logu</th>
+<th>Správný výsledek</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>formulář: … e-mail pole [délka]=X (čekáno X)</code></td>
+<td>obě délky souhlasí (vypisují se jen délky, nikdy hodnoty)</td>
+</tr>
+<tr>
+<td><code>odesílám login (tlačítko Vstoupit)</code></td>
+<td>login se odesílá tlačítkem, ne Enterem</td>
+</tr>
+<tr>
+<td><code>síť: POST / → 302 location=/Default.aspx set-cookie=.ASPXAUTH tlačítko=btnLogin</code></td>
+<td>portál přihlásil</td>
+</tr>
+<tr>
+<td><code>eMIS načten</code> a <code>denní záznamy: …</code></td>
+<td>data z vodoměru se stáhla</td>
+</tr>
+</tbody>
+</table></div>
+<p>Řádek <code>načtení: … 403 /WebResource.axd … WebForms.js CHYBÍ</code> je od 25.12.2026 běžný a verzi 3.0.3 nevadí.</p>
+<h2 id="krok-5-restart-a-kontrola">Krok 5: Restart a kontrola</h2>
+<p>Po restartu Home Assistanta proběhne první odečet na pozadí (start HA nezdržuje) a do několika minut se naplní entity.</p>
+<ol>
+<li>Restartuj Home Assistant: <code>ha core restart</code> nebo Nastavení → Systém → Restartovat.</li>
+<li>V protokolu (Nastavení → Systém → Protokoly, filtr <code>bvk</code>) hledej řádek ve tvaru <code>BVK: stav 31.669 m³ (odečet 24.12.2026 22:54), denních záznamů …, do statistik … dní</code>. Je na úrovni info, viz volitelný <code>logger</code> v kroku 3.</li>
+<li>Ve Vývojářských nástrojích → Stavy zkontroluj <code>sensor.bvk_vodomer</code> a jeho atributy <code>reading_time</code> a <code>last_error</code> (při úspěchu prázdný).</li>
+</ol>
+<p>Portál zveřejňuje odečet jednou denně; odečty z testů (16.12. a 24.12.2026) měly shodně čas 22:54. Hodnota senzoru se proto během dne nemění, i když integrace portál čte každých 6 hodin.</p>
+<h2 id="krok-6-energy-dashboard">Krok 6: Energy dashboard</h2>
+<p>Po prvním úspěšném odečtu integrace uloží denní spotřebu jako externí statistiku a zpětně ji doplní za posledních <code>energy_backfill_months</code> měsíců (výchozí 48).</p>
+<ol>
+<li>Otevři Nastavení → Řídicí panely → Energie.</li>
+<li>V části <strong>Spotřeba vody</strong> zvol <strong>Přidat zdroj vody</strong>.</li>
+<li>Vyber statistiku <strong>BVK Vodoměr – denní spotřeba (portál BVK)</strong> a ulož.</li>
+</ol>
+<ul>
+<li>ID statistiky je <code>bvk_water_meter:spotreba_&lt;e-mail&gt;</code> (e-mail převedený na malá písmena a podtržítka); najdeš ho i v atributu <code>energy_statistic_id</code> senzoru <code>sensor.bvk_vodomer</code>.</li>
+<li>Statistika má jednu hodnotu na den, zapsanou v 00:00 místního času. V hodinovém pohledu se proto celá denní spotřeba ukáže v první hodině dne.</li>
+<li>Nepřidávej zároveň senzor <code>sensor.bvk_vodomer</code> jako další zdroj vody; spotřeba by se započítala dvakrát.</li>
+</ul>
+<h2 id="entity-a-atributy">Entity a atributy</h2>
+<p>Integrace vytvoří šest senzorů; ID níže platí pro výchozí <code>name: "BVK Vodoměr"</code>.</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Entita</th>
+<th>Jednotka</th>
+<th>Obsah</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sensor.bvk_vodomer</code></td>
+<td>m³</td>
+<td>stav vodoměru (rostoucí součet)</td>
+</tr>
+<tr>
+<td><code>sensor.bvk_vodomer_spotreba_tento_tyden</code></td>
+<td>m³</td>
+<td>spotřeba od pondělí aktuálního týdne</td>
+</tr>
+<tr>
+<td><code>sensor.bvk_vodomer_spotreba_tento_mesic</code></td>
+<td>m³</td>
+<td>spotřeba od 1. dne měsíce</td>
+</tr>
+<tr>
+<td><code>sensor.bvk_vodomer_spotreba_tento_rok</code></td>
+<td>m³</td>
+<td>spotřeba od 1. ledna</td>
+</tr>
+<tr>
+<td><code>sensor.bvk_vodomer_prumerna_denni_spotreba</code></td>
+<td>L/den</td>
+<td>průměr za dny aktuálního měsíce s daty; v atributech i průměr 7 a 30 dní</td>
+</tr>
+<tr>
+<td><code>sensor.bvk_vodomer_porovnani_s_minulym_mesicem</code></td>
+<td>%</td>
+<td>spotřeba tohoto měsíce proti stejným dnům minulého měsíce</td>
+</tr>
+</tbody>
+</table></div>
+<p>Atributy senzoru <code>sensor.bvk_vodomer</code>:</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Atribut</th>
+<th>Význam</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reading_time</code></td>
+<td>čas odečtu podle portálu</td>
+</tr>
+<tr>
+<td><code>meter_number</code></td>
+<td>číslo vodoměru</td>
+</tr>
+<tr>
+<td><code>last_success</code></td>
+<td>poslední úspěšné načtení</td>
+</tr>
+<tr>
+<td><code>last_error</code></td>
+<td>poslední chyba (při úspěchu prázdné)</td>
+</tr>
+<tr>
+<td><code>pending_meter_replacement</code></td>
+<td>nepotvrzený pokles stavu (možná výměna vodoměru)</td>
+</tr>
+<tr>
+<td><code>energy_statistic_id</code></td>
+<td>ID statistiky pro Energy dashboard</td>
+</tr>
+</tbody>
+</table></div>
+<p>Pokles stavu o víc než 1 m³ integrace přijme až po dalším odečtu s jiným časem; do té doby zůstává v <code>pending_meter_replacement</code>. Tak se zpracuje výměna vodoměru (např. 10/2026 stav 1326 → 10 m³), aniž by jedna chybná hodnota rozbila statistiky.</p>
+<h2 id="řešení-potíží">Řešení potíží</h2>
+<p>Většinu chyb ukáže atribut <code>last_error</code> senzoru <code>sensor.bvk_vodomer</code> nebo protokol; přesné místo selhání pak odhalí test z kroku 4.</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Příznak nebo hláška</th>
+<th>Příčina</th>
+<th>Řešení</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Entita <code>sensor.bvk_vodomer</code> neexistuje, v protokolu <code>Invalid config for 'template'</code></td>
+<td>blok integrace je odsazený pod <code>template:</code></td>
+<td>přesuň ho pod <code>sensor:</code> na nejvyšší úrovni, <code>ha core check</code>, restart</td>
+</tr>
+<tr>
+<td>Entita neexistuje, žádná chyba</td>
+<td>složka integrace chybí nebo je o úroveň hlouběji</td>
+<td>zkontroluj strukturu z kroku 2, restart</td>
+</tr>
+<tr>
+<td><code>Browserless nedostupný: …</code> nebo <code>Timeout 180 s při volání Browserless</code></td>
+<td>add-on neběží nebo je špatná <code>browserless_url</code></td>
+<td>spusť add-on, ověř hostname (krok 1)</td>
+</tr>
+<tr>
+<td><code>Browserless HTTP</code> <code>&lt;kód&gt;</code></td>
+<td>Browserless požadavek odmítl (např. chybí token)</td>
+<td>zkontroluj <code>browserless_token</code></td>
+</tr>
+<tr>
+<td><code>Přihlášení selhalo … (portál: …)</code></td>
+<td>portál odmítl e-mail nebo heslo</td>
+<td>oprav <code>secrets.yaml</code>, restartuj HA</td>
+</tr>
+<tr>
+<td><code>Přihlášení selhalo … (portál nevrátil hlášku …)</code>, v testu <code>tlačítko=imgLangCS.x</code></td>
+<td>formulář odešla vlajka jazyka místo tlačítka Vstoupit (verze starší než 3.0.3 odesílaly login Enterem)</td>
+<td>aktualizuj integraci na 3.0.3 a výš</td>
+</tr>
+<tr>
+<td><code>Přihlašování pozastaveno …</code> a oznámení <strong>BVK Vodoměr: přihlášení selhalo</strong></td>
+<td>dvě odmítnutá přihlášení po sobě; integrace dál nezkouší, aby se účet nezablokoval</td>
+<td>oprav údaje, restartuj HA</td>
+</tr>
+<tr>
+<td><code>Odkaz na odběrná místa (btnCPSelect) nenalezen</code>, <code>LinkEmis neobsahuje URL s tokenem</code> nebo <code>Hodnota odometru v HTML nenalezena</code></td>
+<td>portál změnil stránky</td>
+<td>spusť test a ulož celý výstup pro úpravu <code>scraper.js</code></td>
+</tr>
+<tr>
+<td><code>Permission denied</code> při spuštění testu</td>
+<td>skript nemá právo spuštění</td>
+<td>spouštěj <code>bash /homeassistant/…/test_bvk.sh</code></td>
+</tr>
+<tr>
+<td>Energy dashboard neukazuje vodu</td>
+<td>první odečet ještě nedoběhl nebo zdroj není přidaný</td>
+<td>počkej na řádek <code>BVK: stav …</code> v protokolu, pak krok 6</td>
+</tr>
+</tbody>
+</table></div>
+<p>Při kopírování příkazů do terminálu se občas ztratí první znaky (např. <code>mod +x</code> místo <code>chmod +x</code>); když shell hlásí <code>command not found</code>, zkontroluj začátek řádku.</p>
+<h2 id="bezpečnost-a-aktualizace">Bezpečnost a aktualizace</h2>
+<p>Heslo k portálu patří jen do <code>secrets.yaml</code> a port Browserless by neměl být dostupný z celé sítě.</p>
+<ul>
+<li><strong>Heslo:</strong> nesdílej snímky obrazovky <code>secrets.yaml</code> ani konfigurace s heslem. Integrace heslo nikdy nezapisuje do protokolu; diagnostika vypisuje jen délky vyplněných polí.</li>
+<li><strong>Ochrana účtu:</strong> po dvou odmítnutých přihlášeních po sobě integrace přestane portál zkoušet až do restartu HA a zobrazí trvalé oznámení.</li>
+<li><strong>Port 3000:</strong> Browserless spustí kód od kohokoli, kdo se k jeho portu dostane. Integrace i test používají interní síť HA, takže mapování portu 3000 v záložce Síť add-onu můžeš smazat. Pokud v add-onu nastavíš token (proměnná prostředí <code>TOKEN</code>), doplň ho do <code>browserless_token</code>.</li>
+<li><strong>Aktualizace integrace:</strong> nahraď celou složku <code>custom_components/bvk_water_meter</code> novou verzí a restartuj HA. Uložené statistiky zůstanou.</li>
+<li><strong>Aktualizace Browserless:</strong> po každé aktualizaci spusť test z kroku 4. Mezi 17. a 25.12.2026 se add-on aktualizoval z 2.47.0 na 2.66.1. Ve stejném období začal portál odpovídat na <code>/WebResource.axd</code> chybou 403 a verze integrace do 3.0.2 se přestaly přihlašovat; opraveno ve verzi 3.0.3.</li>
+<li><strong>Odinstalace:</strong> smaž blok <code>- platform: bvk_water_meter</code> z <code>configuration.yaml</code>, složku integrace a restartuj HA. Historie statistik zůstane v databázi.</li>
+</ul>
+<h3 id="zdroje">Zdroje</h3>
+<ul>
+<li><a href="https://github.com/alexbelgium/hassio-addons">alexbelgium/hassio-addons</a> – repozitář add-onu Browserless Chrome (složka <code>browserless_chrome</code>)</li>
+<li><a href="https://github.com/browserless/chrome/blob/master/CHANGELOG.md">Browserless CHANGELOG</a> – změny verzí 2.47–2.65, obraz <code>ghcr.io/browserless/chromium</code></li>
+<li><a href="https://zis.bvk.cz/">Portál ZIS BVK</a> – zákaznický portál, ze kterého integrace čte data</li>
+</ul>
+</main>
+</body>
+</html>
